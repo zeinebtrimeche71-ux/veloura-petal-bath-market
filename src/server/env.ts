@@ -28,6 +28,9 @@ export function readServerEnv(name: string): string | undefined {
     const existing = proc.env[name];
     if (existing !== undefined) return existing;
 
+    // Tests must stay isolated: never pick up a developer's real credentials.
+    if (proc.env.VITEST === "true" || proc.env.NODE_ENV === "test") return undefined;
+
     if (!runtime.__velouraServerEnvLoaded) {
       runtime.__velouraServerEnvLoaded = true;
       if (typeof proc.loadEnvFile === "function") {

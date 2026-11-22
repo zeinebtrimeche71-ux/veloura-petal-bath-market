@@ -16,6 +16,7 @@ import {
 } from "@/lib/catalog-types";
 import { computeTotals } from "@/lib/pricing";
 import { seedCategories, seedProducts } from "@/lib/products";
+import { resolveSeedImage } from "@/lib/seed-images";
 
 export type CustomerRecord = CustomerAccount & {
   passwordHash: string;
@@ -45,6 +46,7 @@ export const DB_VERSION = 2;
 export function normalizeDatabase(db: Database): Database {
   db.products = db.products.map((product) => ({
     ...product,
+    image: resolveSeedImage(product.image),
     i18n: { ...(seedProductTranslations[product.slug] ?? {}), ...(product.i18n ?? {}) },
   }));
   db.orders = db.orders.map((order) => ({
@@ -65,7 +67,7 @@ export function normalizeDatabase(db: Database): Database {
           size: saved[locale]?.size ?? seed[locale]?.size ?? item.size,
         };
       }
-      return { ...item, i18n };
+      return { ...item, image: resolveSeedImage(item.image), i18n };
     }),
   }));
   // Backfill admin-managed category fields on older snapshots, then add any
@@ -82,7 +84,7 @@ export function normalizeDatabase(db: Database): Database {
 
     const name = category.name || seed?.name || "Category";
     const blurb = category.blurb || seed?.blurb || "";
-    const image = category.image || seed?.image || "";
+    const image = resolveSeedImage(category.image || seed?.image || "");
     const createdAt = category.createdAt || seed?.createdAt || db.createdAt;
     const i18n: CategoryTranslations = {
       en: { name, blurb },
@@ -98,7 +100,7 @@ export function normalizeDatabase(db: Database): Database {
       name,
       blurb,
       image,
-      imagePath: category.imagePath || image,
+      imagePath: category.imagePath ? resolveSeedImage(category.imagePath) : image,
       i18n,
       parentId: category.parentId ?? seed?.parentId ?? null,
       active: category.active ?? true,
