@@ -1,9 +1,6 @@
-import {
-  deleteCookie,
-  getCookie,
-  getRequestIP,
-  setCookie,
-} from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequestIP, setCookie } from "@tanstack/react-start/server";
+
+import { readServerEnv } from "./env";
 
 /**
  * Session + credential handling for the admin dashboard and customer accounts.
@@ -20,21 +17,12 @@ const CUSTOMER_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 const encoder = new TextEncoder();
 
-function readEnv(name: string): string | undefined {
-  try {
-    if (typeof process !== "undefined" && process.env) return process.env[name];
-  } catch {
-    // Edge runtimes can expose a restricted process object.
-  }
-  return undefined;
-}
+const SESSION_SECRET = readServerEnv("SESSION_SECRET") ?? "veloura-dev-secret-change-me";
+const ADMIN_EMAIL = (readServerEnv("ADMIN_EMAIL") ?? "admin@veloura.tn").toLowerCase();
+const ADMIN_PASSWORD = readServerEnv("ADMIN_PASSWORD") ?? "veloura2026";
+const IS_PRODUCTION = readServerEnv("NODE_ENV") === "production";
 
-const SESSION_SECRET = readEnv("SESSION_SECRET") ?? "veloura-dev-secret-change-me";
-const ADMIN_EMAIL = (readEnv("ADMIN_EMAIL") ?? "admin@veloura.tn").toLowerCase();
-const ADMIN_PASSWORD = readEnv("ADMIN_PASSWORD") ?? "veloura2026";
-const IS_PRODUCTION = readEnv("NODE_ENV") === "production";
-
-export const adminCredentialsAreDefault = () => !readEnv("ADMIN_PASSWORD");
+export const adminCredentialsAreDefault = () => !readServerEnv("ADMIN_PASSWORD");
 
 /* ------------------------------------------------------------------ */
 /* Encoding helpers                                                    */
@@ -179,15 +167,16 @@ export async function hashPassword(
   salt?: string,
 ): Promise<{ hash: string; salt: string }> {
   const saltBytes = salt ? fromBase64Url(salt) : crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"],
-  );
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, [
+    "deriveBits",
+  ]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt: saltBytes as BufferSource, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    {
+      name: "PBKDF2",
+      salt: saltBytes as BufferSource,
+      iterations: PBKDF2_ITERATIONS,
+      hash: "SHA-256",
+    },
     key,
     256,
   );

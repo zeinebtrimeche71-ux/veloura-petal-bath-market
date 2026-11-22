@@ -64,7 +64,7 @@ export async function submitReview(
     createdAt: new Date().toISOString(),
   };
   db.reviews.push(review);
-  commit(db);
+  await commit(db);
   return { ok: true, review };
 }
 
@@ -82,7 +82,7 @@ export async function subscribeToNewsletter(
     source: source.slice(0, 40),
     createdAt: new Date().toISOString(),
   });
-  commit(db);
+  await commit(db);
   return { ok: true, alreadySubscribed: false };
 }
 
@@ -108,7 +108,7 @@ export async function createContactMessage(
     status: "new",
     createdAt: new Date().toISOString(),
   });
-  commit(db);
+  await commit(db);
   return { ok: true };
 }
 

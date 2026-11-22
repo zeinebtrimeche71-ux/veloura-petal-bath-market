@@ -71,7 +71,7 @@ export async function registerCustomer(input: RegisterInput): Promise<AuthResult
     salt,
   };
   db.customers.push(record);
-  commit(db);
+  await commit(db);
   await startCustomerSession(record.id);
   return { ok: true, customer: toAccount(record) };
 }
@@ -84,7 +84,7 @@ export async function loginCustomer(email: string, password: string): Promise<Au
   const valid = await verifyPassword(password, record.salt, record.passwordHash);
   if (!valid) return { ok: false, error: "That password does not match our records." };
   record.lastLoginAt = new Date().toISOString();
-  commit(db);
+  await commit(db);
   await startCustomerSession(record.id);
   return { ok: true, customer: toAccount(record) };
 }

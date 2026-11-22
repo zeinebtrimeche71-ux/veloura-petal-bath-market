@@ -195,7 +195,7 @@ export async function createCategory(input: CategoryInput): Promise<CategoryMuta
     updatedAt: now,
   };
   db.categories.push(category);
-  commit(db);
+  await commit(db);
   return { ok: true, category };
 }
 
@@ -212,7 +212,7 @@ export async function updateCategory(
   });
   if (error) return { ok: false, error };
 
-  const stored = await storeCategoryImage(input.image.trim());
+  const stored = await storeCategoryImage(input.image.trim(), category.image);
   Object.assign(category, {
     ...input,
     slug: uniqueCategorySlug(db.categories, input.slug, id),
@@ -225,7 +225,7 @@ export async function updateCategory(
     seoDescription: input.seoDescription.trim() || input.blurb.trim(),
     updatedAt: new Date().toISOString(),
   });
-  commit(db);
+  await commit(db);
   return { ok: true, category };
 }
 
@@ -238,7 +238,7 @@ export async function setCategoryStatus(
   if (!category) return { ok: false, error: "Category not found." };
   category.active = active;
   category.updatedAt = new Date().toISOString();
-  commit(db);
+  await commit(db);
   return { ok: true, category };
 }
 
@@ -251,7 +251,7 @@ export async function setCategoryFeatured(
   if (!category) return { ok: false, error: "Category not found." };
   category.featured = featured;
   category.updatedAt = new Date().toISOString();
-  commit(db);
+  await commit(db);
   return { ok: true, category };
 }
 
@@ -267,7 +267,7 @@ export async function setCategoryOrder(
   }
   category.displayOrder = displayOrder;
   category.updatedAt = new Date().toISOString();
-  commit(db);
+  await commit(db);
   return { ok: true, category };
 }
 
@@ -290,7 +290,7 @@ export async function moveCategory(
   const now = new Date().toISOString();
   category.updatedAt = now;
   neighbour.updatedAt = now;
-  commit(db);
+  await commit(db);
   return { ok: true, category };
 }
 
@@ -346,6 +346,6 @@ export async function deleteCategory(
     }
   }
   db.categories = db.categories.filter((candidate) => candidate.id !== id);
-  commit(db);
+  await commit(db);
   return { ok: true, productCount: products.length, childCount: children.length };
 }

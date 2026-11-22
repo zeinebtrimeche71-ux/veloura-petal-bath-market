@@ -1,23 +1,18 @@
 /**
  * Category image storage seam.
  *
- * Supabase Storage is not connected in this project. Until it is, validated
- * uploads are saved with the catalogue snapshot as data URLs — the same
- * mechanism already used by product images. This adapter is the single place to
- * swap in Supabase Storage (upload bytes, return a public URL and object path)
- * without changing the admin form or category service.
+ * Validated uploads go to Supabase Storage when the server environment is
+ * configured; otherwise they stay in the local snapshot as data URLs. The
+ * admin form and category service do not need to know which backend is active.
  */
 
-export type StoredCategoryImage = {
-  image: string;
-  imagePath: string;
-  backend: "local-snapshot";
-};
+import { storeCatalogImage, type StoredCatalogImage } from "./catalog-images";
 
-export async function storeCategoryImage(value: string): Promise<StoredCategoryImage> {
-  return {
-    image: value,
-    imagePath: value,
-    backend: "local-snapshot",
-  };
+export type StoredCategoryImage = StoredCatalogImage;
+
+export async function storeCategoryImage(
+  value: string,
+  previousImage?: string | null,
+): Promise<StoredCategoryImage> {
+  return storeCatalogImage(value, { folder: "categories", previousImage });
 }

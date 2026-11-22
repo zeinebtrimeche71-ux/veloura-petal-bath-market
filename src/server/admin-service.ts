@@ -14,6 +14,7 @@ import {
   type StoreSettings,
   type Subscriber,
 } from "@/lib/catalog-types";
+import { storeCatalogImage } from "./catalog-images";
 import { makeId } from "./db";
 import { nextStatuses } from "./order-service";
 import { commit, getDb, resetDb } from "./store";
@@ -167,7 +168,7 @@ export async function changeOrderStatus(
     note: note.trim() || STATUS_NOTES[status],
     by: "admin",
   });
-  commit(db);
+  await commit(db);
   return { ok: true, order };
 }
 
@@ -180,7 +181,7 @@ export async function setOrderPayment(
   if (!order) return { ok: false, error: "Order not found." };
   order.paymentStatus = paid ? "paid" : "awaiting_collection";
   order.updatedAt = new Date().toISOString();
-  commit(db);
+  await commit(db);
   return { ok: true, order };
 }
 
@@ -194,7 +195,7 @@ export async function updateOrderDetails(
   order.internalNote = input.internalNote.trim().slice(0, 2000);
   order.trackingNumber = input.trackingNumber.trim().slice(0, 60) || null;
   order.updatedAt = new Date().toISOString();
-  commit(db);
+  await commit(db);
   return { ok: true, order };
 }
 
@@ -301,11 +302,12 @@ export async function createProduct(input: ProductInput): Promise<ProductResult>
     return { ok: false, error: "That slug is already used by another product." };
   }
   const now = new Date().toISOString();
+  const stored = await storeCatalogImage(input.image.trim(), { folder: "products" });
   const product: Product = {
     ...input,
     name: input.name.trim(),
     slug: input.slug.trim(),
-    image: input.image.trim(),
+    image: stored.image,
     short: input.short.trim(),
     description: input.description.trim(),
     size: input.size.trim(),
@@ -317,7 +319,7 @@ export async function createProduct(input: ProductInput): Promise<ProductResult>
     updatedAt: now,
   };
   db.products.push(product);
-  commit(db);
+  await commit(db);
   return { ok: true, product };
 }
 
@@ -334,11 +336,15 @@ export async function updateProduct(
     return { ok: false, error: "That slug is already used by another product." };
   }
   const previousSlug = product.slug;
+  const stored = await storeCatalogImage(input.image.trim(), {
+    folder: "products",
+    previousImage: product.image,
+  });
   Object.assign(product, {
     ...input,
     name: input.name.trim(),
     slug: input.slug.trim(),
-    image: input.image.trim(),
+    image: stored.image,
     short: input.short.trim(),
     description: input.description.trim(),
     size: input.size.trim(),
@@ -348,7 +354,7 @@ export async function updateProduct(
   if (db.settings.addOnSlug === previousSlug && previousSlug !== product.slug) {
     db.settings.addOnSlug = product.slug;
   }
-  commit(db);
+  await commit(db);
   return { ok: true, product };
 }
 
@@ -376,7 +382,7 @@ export async function duplicateProduct(id: string): Promise<ProductResult> {
     updatedAt: now,
   };
   db.products.push(copy);
-  commit(db);
+  await commit(db);
   return { ok: true, product: copy };
 }
 
@@ -386,7 +392,7 @@ export async function deleteProduct(id: string): Promise<{ ok: true } | { ok: fa
   if (!product) return { ok: false, error: "Product not found." };
   db.products = db.products.filter((candidate) => candidate.id !== id);
   if (db.settings.addOnSlug === product.slug) db.settings.addOnSlug = "";
-  commit(db);
+  await commit(db);
   return { ok: true };
 }
 
@@ -400,7 +406,7 @@ export async function setProductStock(
   if (!Number.isInteger(stock) || stock < 0) return { ok: false, error: "Stock must be a whole number." };
   product.stock = stock;
   product.updatedAt = new Date().toISOString();
-  commit(db);
+  await commit(db);
   return { ok: true, product };
 }
 
@@ -413,7 +419,7 @@ export async function setProductStatus(
   if (!product) return { ok: false, error: "Product not found." };
   product.status = status;
   product.updatedAt = new Date().toISOString();
-  commit(db);
+  await commit(db);
   return { ok: true, product };
 }
 
@@ -498,14 +504,14 @@ export async function setMessageStatus(
   const message = db.messages.find((candidate) => candidate.id === id);
   if (!message) return { ok: false, error: "Message not found." };
   message.status = status;
-  commit(db);
+  await commit(db);
   return { ok: true };
 }
 
 export async function deleteMessage(id: string): Promise<{ ok: true }> {
   const db = await getDb();
   db.messages = db.messages.filter((message) => message.id !== id);
-  commit(db);
+  await commit(db);
   return { ok: true };
 }
 
@@ -536,7 +542,7 @@ export async function setReviewStatus(
       product.rating = Math.round((total / product.reviews) * 10) / 10;
     }
   }
-  commit(db);
+  await commit(db);
   return { ok: true };
 }
 
@@ -582,7 +588,7 @@ export async function updateSettings(
   }
 
   db.settings = next;
-  commit(db);
+  await commit(db);
   return { ok: true, settings: { ...next } };
 }
 

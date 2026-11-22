@@ -1,14 +1,10 @@
-import type {
-  Order,
-  OrderCustomer,
-  OrderItem,
-  PublicOrder,
-} from "@/lib/catalog-types";
+import type { Order, OrderCustomer, OrderItem, PublicOrder } from "@/lib/catalog-types";
 import { translate } from "@/i18n/translate";
 import type { Locale } from "@/i18n/types";
 import { computeTotals, type Line } from "@/lib/pricing";
 import { makeId, orderNumber } from "./db";
-import { commit, getDb } from "./store";
+import { isSupabaseConfigured, placeOrderRemote } from "./supabase";
+import { commit, getDb, refreshDbFromRemote } from "./store";
 
 export function toPublicOrder(order: Order): PublicOrder {
   const { internalNote: _internalNote, isDemo: _isDemo, ...rest } = order;
@@ -113,17 +109,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   }
 
   const totals = computeTotals(lines, lookup, db.settings);
-
-  // Stock is decremented only after every line validated.
-  for (const line of lines) {
-    const product = lookup(line.slug);
-    if (product) product.stock -= line.qty;
-  }
-
   const now = new Date();
   const sequence = db.counters.order;
-  db.counters.order += 1;
-
   const email = input.customer.email.trim().toLowerCase();
   const existingAccount = db.customers.find((customer) => customer.email === email);
 
@@ -168,8 +155,54 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     isDemo: false,
   };
 
+  if (isSupabaseConfigured()) {
+    const remote = await placeOrderRemote({ lines, order });
+    if (!remote.ok) {
+      switch (remote.code) {
+        case "closed":
+          return {
+            ok: false,
+            code: "closed",
+            error: t("The boutique is temporarily closed. Please come back shortly."),
+          };
+        case "empty":
+          return { ok: false, code: "empty", error: t("Your cart is empty.") };
+        case "stock": {
+          const productName = remote.product ?? "An item";
+          const stock = remote.stock ?? 0;
+          return {
+            ok: false,
+            code: "stock",
+            error:
+              stock === 0
+                ? t("{product} is sold out.", { product: productName })
+                : t("Only {stock} left of {product}.", { stock, product: productName }),
+          };
+        }
+        default:
+          return {
+            ok: false,
+            code: "invalid",
+            error: t("One of the products in your cart is no longer available."),
+          };
+      }
+    }
+
+    // The RPC generates the authoritative number inside its transaction.
+    order.number = remote.number;
+    order.invoiceNumber = remote.invoiceNumber;
+    await refreshDbFromRemote();
+    return { ok: true, order: toPublicOrder(order) };
+  }
+
+  // Local fallback: decrement stock only after every line validated.
+  for (const line of lines) {
+    const product = lookup(line.slug);
+    if (product) product.stock -= line.qty;
+  }
+  db.counters.order += 1;
   db.orders.unshift(order);
-  commit(db);
+  await commit(db);
 
   return { ok: true, order: toPublicOrder(order) };
 }
