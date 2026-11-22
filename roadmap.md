@@ -1,0 +1,3 @@
+- [ ] Build VELOURA store (all pages)
+- [x] Use uploaded logo + favicon
+- [ ] Replace placeholder product photos with real ones (waiting on photos)
