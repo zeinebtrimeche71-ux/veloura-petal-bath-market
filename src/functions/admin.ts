@@ -5,7 +5,6 @@ import { translate } from "@/i18n/translate";
 import { readLocale } from "@/server/locale";
 
 import {
-  adminCredentialsAreDefault,
   clientKey,
   clearAttempts,
   endAdminSession,
@@ -13,8 +12,7 @@ import {
   readAdminSession,
   recordFailedAttempt,
   requireAdmin,
-  startAdminSession,
-  verifyAdminCredentials,
+  signInAdmin,
 } from "@/server/auth";
 import {
   changeOrderStatus,
@@ -194,15 +192,6 @@ function localizedValidator<S extends z.ZodTypeAny>(schema: S) {
 /* Authentication                                                      */
 /* ------------------------------------------------------------------ */
 
-export const adminLoginInfo = createServerFn({ method: "GET" }).handler(async () => {
-  const defaults = adminCredentialsAreDefault();
-  return {
-    email: defaults ? "admin@veloura.tn" : "Use the ADMIN_EMAIL environment variable",
-    password: defaults ? "veloura2026" : null,
-    usingDefaults: defaults,
-  };
-});
-
 export const adminLoginFn = createServerFn({ method: "POST" })
   .validator(localizedValidator(
     z
@@ -219,7 +208,7 @@ export const adminLoginFn = createServerFn({ method: "POST" })
         error: translate(readLocale(), "Too many attempts. Wait ten minutes and try again."),
       };
     }
-    if (!verifyAdminCredentials(data.email, data.password)) {
+    if (!(await signInAdmin(data.email, data.password))) {
       recordFailedAttempt(key);
       return {
         ok: false as const,
@@ -227,12 +216,11 @@ export const adminLoginFn = createServerFn({ method: "POST" })
       };
     }
     clearAttempts(key);
-    await startAdminSession(data.email);
     return { ok: true as const };
   });
 
 export const adminLogoutFn = createServerFn({ method: "POST" }).handler(async () => {
-  endAdminSession();
+  await endAdminSession();
   return { ok: true as const };
 });
 

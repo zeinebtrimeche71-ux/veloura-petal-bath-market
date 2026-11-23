@@ -55,8 +55,6 @@ Copy:
    SUPABASE_SERVICE_ROLE_KEY=<service-role key>
    SUPABASE_STORAGE_BUCKET=catalogue-images
    SESSION_SECRET=<long random value>
-   ADMIN_EMAIL=admin@veloura.tn
-   ADMIN_PASSWORD=<strong password>
    ```
 
 2. Verify the schema, RPC and bucket:
@@ -99,8 +97,14 @@ which re-checks and decrements stock atomically.
 ## 6. Verify in the app
 
 1. Open the URL Vite prints (for example `http://localhost:8080/`) and go to `/shop`.
-2. Open `/admin/login?redirect=%2Fadmin%2Fcategories` and sign in with
-   `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+2. In Veloura's Supabase **Table Editor → admins**, enter a password of 10–200
+   characters in the `password` field for `admin@veloura.tn` and save the row.
+   The database clears that field after hashing the password. Add other staff
+   by inserting an email and password in the same table. Sign in at `/admin/login`.
+   Sessions last eight hours. Changing the email or password, or deleting the
+   row, revokes its sessions. Login uses Veloura's public project URL and
+   publishable key. For a different project set `SUPABASE_URL` and
+   `SUPABASE_PUBLISHABLE_KEY` together and apply the admin schema there.
 3. Add or edit a category image, then confirm the file appears in
    **Supabase → Storage → catalogue-images**.
 4. In Supabase **Table Editor**, confirm `veloura_meta` has row `main`, and that

@@ -47,17 +47,36 @@ const globalForSupabase = globalThis as typeof globalThis & {
   __velouraSupabase?: SupabaseClient | undefined;
 };
 
-export function getSupabase(): SupabaseClient | null {
+function createServerSupabaseClient(): SupabaseClient | null {
   const config = getSupabaseConfig();
   if (!config) return null;
+  return createClient(config.url, config.serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+}
+
+// Publishable project settings for the login RPCs. The store uses a separate privileged client.
+const VELOURA_URL = "https://janeverxkicrsbkqljjd.supabase.co";
+const VELOURA_PUBLISHABLE_KEY = "sb_publishable_spX8i1akVVUQoh8-GTaEyQ_Pxw32oxw";
+let adminLoginClient: SupabaseClient | undefined;
+
+export function getAdminLoginClient(): SupabaseClient {
+  if (adminLoginClient) return adminLoginClient;
+  const url = normalizeSupabaseUrl(readServerEnv("SUPABASE_URL")?.trim() || VELOURA_URL);
+  const key = readServerEnv("SUPABASE_PUBLISHABLE_KEY")?.trim() ||
+    (url === VELOURA_URL ? VELOURA_PUBLISHABLE_KEY : "");
+  if (!key) throw new Error("Set the publishable key for the configured Supabase project.");
+  adminLoginClient = createClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  return adminLoginClient;
+}
+
+export function getSupabase(): SupabaseClient | null {
   if (!globalForSupabase.__velouraSupabase) {
-    globalForSupabase.__velouraSupabase = createClient(config.url, config.serviceRoleKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-        detectSessionInUrl: false,
-      },
-    });
+    const client = createServerSupabaseClient();
+    if (!client) return null;
+    globalForSupabase.__velouraSupabase = client;
   }
   return globalForSupabase.__velouraSupabase;
 }

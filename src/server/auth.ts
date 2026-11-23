@@ -1,13 +1,13 @@
 import { deleteCookie, getCookie, getRequestIP, setCookie } from "@tanstack/react-start/server";
 
 import { readServerEnv } from "./env";
+import { getAdminLoginClient } from "./supabase";
 
 /**
  * Session + credential handling for the admin dashboard and customer accounts.
  *
- * Sessions are stateless signed tokens stored in http-only cookies, so they
- * work on serverless runtimes without a session table. Passwords are hashed
- * with PBKDF2-SHA256 (Web Crypto) and never leave the server.
+ * Admin cookies hold opaque tokens checked against database sessions. Customer accounts use locally
+ * signed cookies and PBKDF2-SHA256 password hashes.
  */
 
 const ADMIN_COOKIE = "veloura_admin";
@@ -18,11 +18,7 @@ const CUSTOMER_TTL_SECONDS = 60 * 60 * 24 * 30;
 const encoder = new TextEncoder();
 
 const SESSION_SECRET = readServerEnv("SESSION_SECRET") ?? "veloura-dev-secret-change-me";
-const ADMIN_EMAIL = (readServerEnv("ADMIN_EMAIL") ?? "admin@veloura.tn").toLowerCase();
-const ADMIN_PASSWORD = readServerEnv("ADMIN_PASSWORD") ?? "veloura2026";
 const IS_PRODUCTION = readServerEnv("NODE_ENV") === "production";
-
-export const adminCredentialsAreDefault = () => !readServerEnv("ADMIN_PASSWORD");
 
 /* ------------------------------------------------------------------ */
 /* Encoding helpers                                                    */
@@ -96,25 +92,28 @@ function cookieOptions(maxAge: number) {
 /* Admin                                                               */
 /* ------------------------------------------------------------------ */
 
-export type AdminSession = { email: string; exp: number };
+export type AdminSession = { email: string };
 
-export function verifyAdminCredentials(email: string, password: string): boolean {
-  const emailMatches = constantTimeEqual(email.trim().toLowerCase(), ADMIN_EMAIL);
-  const passwordMatches = constantTimeEqual(password, ADMIN_PASSWORD);
-  return emailMatches && passwordMatches;
-}
-
-export async function startAdminSession(email: string): Promise<void> {
-  const token = await createToken({
-    email: email.toLowerCase(),
-    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+export async function signInAdmin(email: string, password: string): Promise<boolean> {
+  const { data: token, error } = await getAdminLoginClient().rpc("veloura_admin_login", {
+    p_email: email.trim().toLowerCase(),
+    p_password: password,
   });
+  if (error) throw new Error("The admin login service is unavailable.");
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return false;
   setCookie(ADMIN_COOKIE, token, cookieOptions(SESSION_TTL_SECONDS));
+  return true;
 }
 
 export async function readAdminSession(): Promise<AdminSession | null> {
   try {
-    return await readToken<AdminSession>(getCookie(ADMIN_COOKIE));
+    const token = getCookie(ADMIN_COOKIE);
+    if (!token) return null;
+    if (!/^[a-f0-9]{64}$/.test(token)) return null;
+    const { data: email, error } = await getAdminLoginClient().rpc("veloura_admin_session", {
+      p_token: token,
+    });
+    return !error && typeof email === "string" && email ? { email } : null;
   } catch {
     return null;
   }
@@ -126,8 +125,16 @@ export async function requireAdmin(): Promise<AdminSession> {
   return session;
 }
 
-export function endAdminSession(): void {
-  deleteCookie(ADMIN_COOKIE, cookieOptions(0));
+export async function endAdminSession(): Promise<void> {
+  const token = getCookie(ADMIN_COOKIE);
+  try {
+    if (token && /^[a-f0-9]{64}$/.test(token)) {
+      const { error } = await getAdminLoginClient().rpc("veloura_admin_logout", { p_token: token });
+      if (error) throw new Error("The admin session could not be revoked.");
+    }
+  } finally {
+    deleteCookie(ADMIN_COOKIE, cookieOptions(0));
+  }
 }
 
 /* ------------------------------------------------------------------ */

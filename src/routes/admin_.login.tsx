@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Lock, Mail, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +9,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { T, useI18n } from "@/i18n/I18nProvider";
 import { translate } from "@/i18n/translate";
 import type { Locale } from "@/i18n/types";
-import { adminLoginFn, adminLoginInfo } from "@/functions/admin";
+import { adminLoginFn } from "@/functions/admin";
 
 type LoginSearch = { redirect?: string };
 
@@ -37,12 +37,6 @@ function AdminLogin() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-
-  const { data: info } = useQuery({
-    queryKey: ["admin", "login-info"],
-    queryFn: () => adminLoginInfo(),
-    staleTime: Infinity,
-  });
 
   const login = useMutation({
     mutationFn: (input: { email: string; password: string }) => adminLoginFn({ data: input }),
@@ -143,7 +137,6 @@ function AdminLogin() {
                   name="email"
                   type="email"
                   autoComplete="username"
-                  defaultValue={info?.usingDefaults ? info.email : ""}
                   placeholder="admin@veloura.tn"
                   className="bg-transparent outline-none w-full text-sm"
                 />
@@ -177,24 +170,6 @@ function AdminLogin() {
               {!login.isPending && <ArrowRight className="size-4" />}
             </button>
           </form>
-
-          {info?.usingDefaults && (
-            <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-              <p className="flex items-center gap-2 font-medium">
-                <ShieldCheck className="size-4" /> <T>Demo credentials</T>
-              </p>
-              <p className="mt-2 flex items-center gap-2">
-                <Mail className="size-3.5" /> {info.email}
-              </p>
-              <p className="mt-1 flex items-center gap-2">
-                <KeyRound className="size-3.5" /> {info.password}
-              </p>
-              <p className="mt-2 text-xs text-amber-800/80">
-                <T>Set</T> <code className="font-mono">ADMIN_EMAIL</code> <T>and</T>{" "}
-                <code className="font-mono">ADMIN_PASSWORD</code> <T>in your environment before going live.</T>
-              </p>
-            </div>
-          )}
 
           <div className="mt-8 flex items-center justify-between text-sm text-muted-foreground">
             <Link to="/" className="hover:text-primary">

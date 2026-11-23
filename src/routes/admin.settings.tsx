@@ -299,8 +299,8 @@ function AdminSettings() {
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="flex items-start gap-2">
                 <Store className="size-4 mt-0.5 shrink-0 text-primary" />
-                <T>Set</T> <code className="font-mono text-foreground">ADMIN_EMAIL</code>,{" "}
-                <code className="font-mono text-foreground">ADMIN_PASSWORD</code> <T>and</T>{" "}
+                <T>Set</T> <code className="font-mono text-foreground">SUPABASE_URL</code>,{" "}
+                <code className="font-mono text-foreground">SUPABASE_SERVICE_ROLE_KEY</code> <T>and</T>{" "}
                 <code className="font-mono text-foreground">SESSION_SECRET</code>{" "}
                 <T>in the environment.</T>
               </li>
