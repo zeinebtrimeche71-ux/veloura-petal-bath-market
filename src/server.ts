@@ -50,6 +50,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const pathname = new URL(request.url).pathname;
+      if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+        const { seoResponse } = await import("./server/seo");
+        const response = await seoResponse(request);
+        if (response) return response;
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

@@ -143,3 +143,10 @@ Do **not** prefix any secret with `VITE_`. Do not put secret values in the repo.
   RLS is defence in depth, not a replacement.
 - Public visitors only receive server-filtered active catalogue data.
 - Local `.data/` and `.env*` files are ignored by git.
+
+## Storefront SEO
+
+Set the server environment variable `SITE_URL` to your preferred public origin
+(for example, `https://shop.example.com`). Without it, SEO URLs use the request
+origin. After deploying, the sitemap is available at `/sitemap.xml` and is
+advertised in `/robots.txt`.

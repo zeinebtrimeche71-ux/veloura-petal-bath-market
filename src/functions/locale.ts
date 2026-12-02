@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 
 import { readLocale } from "@/server/locale";
+import { siteOrigin } from "@/server/seo";
 
-/** Lets the SSR shell render the correct lang/dir attributes on first paint. */
-export const getLocaleFn = createServerFn({ method: "GET" }).handler(async () => readLocale());
+export const getStorefrontContextFn = createServerFn({ method: "GET" }).handler(() => ({
+  locale: readLocale(),
+  origin: siteOrigin(getRequest().url),
+}));

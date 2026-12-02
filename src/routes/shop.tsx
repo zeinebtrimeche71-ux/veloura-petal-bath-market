@@ -12,7 +12,7 @@ import {
 import { useCatalog } from "@/lib/catalog";
 import { ProductCard } from "@/components/ProductCard";
 import { PageHero } from "@/components/PageHero";
-import { seo, seoExact } from "@/lib/seo";
+import { canonicalHead, noIndex, seo, seoExact, shopCategoryPath, socialMeta, webUrl } from "@/lib/seo";
 import { T, useI18n } from "@/i18n/I18nProvider";
 import { translate } from "@/i18n/translate";
 import { localizeCategory, localizeProduct } from "@/i18n/localize";
@@ -35,28 +35,41 @@ export const Route = createFileRoute("/shop")({
   }),
   head: ({ matches }) => {
     const rootMatch = matches[0] as
-      | { loaderData?: { locale?: Locale; catalog?: { categories?: CategoryInfo[] } } }
+      | { loaderData?: { locale?: Locale; origin?: string; catalog?: { categories?: CategoryInfo[] } } }
       | undefined;
     const shopMatch = matches[matches.length - 1] as { search?: unknown } | undefined;
     const locale = rootMatch?.loaderData?.locale ?? "en";
-    const requestedCategory = (shopMatch?.search as { category?: string } | undefined)?.category;
+    const search = shopMatch?.search as ShopSearch | undefined;
+    const requestedCategory = search?.category;
     const category = requestedCategory
       ? findCategoryBySlugOrId(rootMatch?.loaderData?.catalog?.categories ?? [], requestedCategory)
       : undefined;
-    if (category) {
-      const localized = localizeCategory(category, locale);
-      return seoExact(
-        localized.seoTitle || localized.name,
-        localized.seoDescription || localized.blurb,
-      );
-    }
-    return seo(
-      translate(locale, "Shop"),
-      translate(
-        locale,
-        "Shop VELOURA natural soaps, bath salts, face care, body care and gift sets. Prices in TND, free delivery.",
-      ),
-    );
+    const localized = category ? localizeCategory(category, locale) : undefined;
+    const page = localized
+      ? seoExact(
+          localized.seoTitle || localized.name,
+          localized.seoDescription || localized.blurb,
+        )
+      : seo(
+          translate(locale, "Shop"),
+          translate(
+            locale,
+            "Shop VELOURA natural soaps, bath salts, face care, body care and gift sets. Prices in TND, free delivery.",
+          ),
+        );
+    const origin = rootMatch?.loaderData?.origin;
+    const shouldIndex = !search?.q && (!requestedCategory || Boolean(category));
+    const url = origin && new URL(category ? shopCategoryPath(category.slug) : "/shop", origin).href;
+    const canonical = shouldIndex && url ? canonicalHead(url) : undefined;
+    return {
+      links: canonical?.links,
+      meta: [
+        ...page.meta,
+        ...socialMeta(category ? webUrl(category.image, origin) : undefined),
+        ...(canonical?.meta ?? []),
+        ...(!shouldIndex ? [noIndex] : []),
+      ],
+    };
   },
   component: Shop,
 });

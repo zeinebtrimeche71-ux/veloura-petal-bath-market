@@ -12,7 +12,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { getLocaleFn } from "../functions/locale";
+import { getStorefrontContextFn } from "../functions/locale";
+import { canonicalHead, noIndex, publicPagePaths, socialMeta } from "../lib/seo";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { T } from "../i18n/I18nProvider";
 import { localeDirection, type Locale } from "../i18n/types";
@@ -86,37 +87,46 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: async ({ context }) => {
-    const [catalog, locale] = await Promise.all([
+    const [catalog, storefrontContext] = await Promise.all([
       context.queryClient.ensureQueryData(storefrontQuery),
-      getLocaleFn(),
+      getStorefrontContextFn(),
     ]);
-    return { catalog, locale };
+    return { catalog, ...storefrontContext };
   },
-  head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "VELOURA — Natural Tunisian Skincare" },
-      { name: "description", content: "Handmade natural soaps, bath salts, face and body care from Tunisia. Free delivery." },
-      { property: "og:title", content: "VELOURA — Natural Tunisian Skincare" },
-      { property: "og:description", content: "Handmade natural soaps, bath salts, face and body care from Tunisia." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap" },
-    ],
-  }),
+  head: ({ matches, loaderData }) => {
+    const routeId = matches.at(-1)?.routeId as string | undefined;
+    const publicPath = publicPagePaths.find((path) => path === routeId);
+    const hasOwnIndexing = routeId === "/shop" || routeId === "/product/$slug";
+    const canonical = publicPath && !hasOwnIndexing && loaderData
+      ? canonicalHead(new URL(publicPath, loaderData.origin).href)
+      : undefined;
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title: "VELOURA — Natural Tunisian Skincare" },
+        { name: "description", content: "Handmade natural soaps, bath salts, face and body care from Tunisia. Free delivery." },
+        { property: "og:title", content: "VELOURA — Natural Tunisian Skincare" },
+        { property: "og:description", content: "Handmade natural soaps, bath salts, face and body care from Tunisia." },
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: "VELOURA" },
+        ...socialMeta(),
+        ...(canonical?.meta ?? []),
+        ...(!publicPath && !hasOwnIndexing ? [noIndex] : []),
+      ],
+      links: [
+        {
+          rel: "stylesheet",
+          href: appCss,
+        },
+        { rel: "icon", href: "/favicon.png", type: "image/png" },
+        ...(canonical?.links ?? []),
+        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+        { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&display=swap" },
+      ],
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

@@ -12,6 +12,7 @@ import { T, useI18n } from "@/i18n/I18nProvider";
 import { translate } from "@/i18n/translate";
 import { localizeCategory, localizeProduct } from "@/i18n/localize";
 import { categoryPath } from "@/lib/categories";
+import { canonicalHead, noIndex, productPath, seo, seoExact, socialMeta, webUrl } from "@/lib/seo";
 import type { Locale } from "@/i18n/types";
 
 export const Route = createFileRoute("/product/$slug")({
@@ -21,18 +22,53 @@ export const Route = createFileRoute("/product/$slug")({
     return detail;
   },
   head: ({ loaderData, matches }) => {
-    const locale = (matches[0]?.loaderData as { locale?: Locale } | undefined)?.locale ?? "en";
-    const product = loaderData ? localizeProduct(loaderData.product, locale) : null;
-    const title = product ? `${product.name} | VELOURA` : translate(locale, "Product | VELOURA");
-    const description = product?.short ?? translate(locale, "Natural Tunisian skincare");
+    const root = matches[0]?.loaderData as { locale?: Locale; origin?: string } | undefined;
+    const locale = root?.locale ?? "en";
+    if (!loaderData) {
+      const page = seoExact(
+        translate(locale, "Product | VELOURA"),
+        translate(locale, "Natural Tunisian skincare"),
+      );
+      return { meta: [...page.meta, noIndex] };
+    }
+
+    const product = localizeProduct(loaderData.product, locale);
+    const description = product.short || product.description;
+    const page = seo(product.name, description, "product");
+    const origin = root?.origin;
+    const url = product.visible && origin ? new URL(productPath(product.slug), origin).href : undefined;
+    const canonical = url ? canonicalHead(url) : undefined;
+    const image = webUrl(product.image, origin);
+    const structuredData = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: product.name,
+      description,
+      image,
+      brand: { "@type": "Brand", name: "VELOURA" },
+      offers: {
+        "@type": "Offer",
+        url,
+        price: product.price,
+        priceCurrency: "TND",
+        availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      },
+    };
     return {
+      links: canonical?.links,
+      scripts: url
+        ? [
+            {
+              type: "application/ld+json",
+              children: JSON.stringify(structuredData).replaceAll("<", "\\u003c"),
+            },
+          ]
+        : undefined,
       meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "product" },
-        { name: "twitter:card", content: "summary_large_image" },
+        ...page.meta,
+        ...socialMeta(image),
+        ...(canonical?.meta ?? []),
+        ...(!product.visible ? [noIndex] : []),
       ],
     };
   },

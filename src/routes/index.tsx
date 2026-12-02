@@ -7,7 +7,7 @@ import { useCatalog } from "@/lib/catalog";
 import { ProductCard } from "@/components/ProductCard";
 import { SectionTitle } from "@/components/PageHero";
 import { reviews } from "@/lib/content";
-import { seo } from "@/lib/seo";
+import { seo, socialMeta, webUrl } from "@/lib/seo";
 import { subscribeFn } from "@/functions/storefront";
 import { T, useI18n } from "@/i18n/I18nProvider";
 import { translate } from "@/i18n/translate";
@@ -17,14 +17,16 @@ import type { Locale } from "@/i18n/types";
 
 export const Route = createFileRoute("/")({
   head: ({ matches }) => {
-    const locale = (matches[0]?.loaderData as { locale?: Locale } | undefined)?.locale ?? "en";
-    return seo(
+    const root = matches[0]?.loaderData as { locale?: Locale; origin?: string } | undefined;
+    const locale = root?.locale ?? "en";
+    const page = seo(
       translate(locale, "Natural Tunisian skincare"),
       translate(
         locale,
         "VELOURA — handmade natural soaps, bath salts, face and body care from Tunisia. Beauty Inspires Confidence. Free delivery.",
       ),
     );
+    return { meta: [...page.meta, ...socialMeta(webUrl(heroImage, root?.origin))] };
   },
   component: Home,
 });
