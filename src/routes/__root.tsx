@@ -104,6 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "google-site-verification", content: "vCc0IZGfstu60HVbm-3WlvfohBC45YeIN4jQ0kwK5ZY" },
         { title: "VELOURA — Natural Tunisian Skincare" },
         { name: "description", content: "Handmade natural soaps, bath salts, face and body care from Tunisia. Free delivery." },
         { property: "og:title", content: "VELOURA — Natural Tunisian Skincare" },
